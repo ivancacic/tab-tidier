@@ -47,7 +47,7 @@ A full-featured Firefox tab manager with window grouping, domain view, sessions,
 
 ## Installation
 
-Tab Tidier is not yet listed on addons.mozilla.org. To install it manually:
+Tab Tidier is available on [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/tab-tidier/). You can also install it manually:
 
 1. Download or clone this repository
 2. Open Firefox and go to `about:debugging`
@@ -55,11 +55,15 @@ Tab Tidier is not yet listed on addons.mozilla.org. To install it manually:
 4. Click **Load Temporary Add-on**
 5. Navigate to the repository folder and select `manifest.json`
 
-The extension will remain active until Firefox is restarted. For a permanent installation, the extension needs to be signed by Mozilla via AMO.
+The extension will remain active until Firefox is restarted. For a permanent installation, install via AMO.
 
 ## Screenshots
 
-_Coming soon._
+**Window view** — all open windows and tabs in a masonry card layout.
+![Window view](screenshots/screenshot1.png)
+
+**Domain view** — tabs grouped by root domain across every open window.
+![Domain view](screenshots/screenshot2.png)
 
 ## License
 
