@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 280px;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      background: #2b2a33;
+      color: #fbfbfe;
+    }
+
+    h1 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stats {
+      background: #42414d;
+      border-radius: 7px;
+      padding: 9px 11px;
+      margin-bottom: 13px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: #9494aa;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-top: 3px;
+    }
+
+    .section { margin-bottom: 8px; }
+
+    .section-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #9494aa;
+      margin-bottom: 5px;
+    }
+
+    button {
+      width: 100%;
+      padding: 8px 11px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 500;
+      text-align: left;
+      transition: background 0.12s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-action { background: #42414d; color: #fbfbfe; }
+    .btn-action:hover:not(:disabled) { background: #52515e; }
+    .btn-action:disabled { opacity: 0.4; cursor: default; }
+
+    .btn-danger { background: #c50042; color: #fff; }
+    .btn-danger:hover { background: #d70044; }
+    .btn-danger.pending { background: #ff9400; color: #fff; }
+
+    .age-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 5px;
+    }
+
+    .age-row label { color: #cfcfd8; font-size: 12px; flex: 1; }
+
+    input[type="number"] {
+      width: 48px;
+      padding: 5px 6px;
+      border: 1.5px solid #52515e;
+      border-radius: 5px;
+      background: #42414d;
+      color: #fbfbfe;
+      font-size: 13px;
+      text-align: center;
+      font-family: inherit;
+    }
+    input[type="number"]:focus { outline: none; border-color: #7c78a9; }
+
+    .divider { height: 1px; background: #42414d; margin: 10px 0; }
+
+    .feedback {
+      margin-top: 9px;
+      font-size: 11.5px;
+      min-height: 16px;
+      text-align: center;
+      color: #9494aa;
+    }
+    .feedback.success { color: #54d5c5; }
+    .feedback.error   { color: #ff9400; }
+  </style>
+</head>
+<body>
+  <h1>🧹 Tab Tidier</h1>
+
+  <div class="stats">
+    <div>
+      <div class="stat-value" id="stat-total">–</div>
+      <div class="stat-label">Total</div>
+    </div>
+    <div>
+      <div class="stat-value" id="stat-dupes">–</div>
+      <div class="stat-label">Dupes</div>
+    </div>
+    <div>
+      <div class="stat-value" id="stat-old">–</div>
+      <div class="stat-label">Old</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Duplicates</div>
+    <button class="btn-action" id="btn-dupes">
+      <span>🗂</span> Close duplicate tabs
+    </button>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Sort</div>
+    <button class="btn-action" id="btn-sort">
+      <span>↕</span> Arrange tabs by domain
+    </button>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Old tabs</div>
+    <div class="age-row">
+      <label>Not accessed in</label>
+      <input type="number" id="days-input" value="7" min="1" max="999">
+      <span style="color:#9494aa;font-size:12px">days</span>
+    </div>
+    <button class="btn-action" id="btn-old">
+      <span>⏱</span> Close old tabs
+    </button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section">
+    <button class="btn-danger" id="btn-all">
+      <span>✕</span> Close all tabs
+    </button>
+  </div>
+
+  <div class="feedback" id="feedback"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

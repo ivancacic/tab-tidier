@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tab Tidier</title>
+  <link rel="stylesheet" href="manager.css">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon16.png">
+</head>
+<body>
+
+  <header>
+    <span class="logo"><img src="icons/icon32.png" alt="" class="logo-icon"> Tab Tidier</span>
+    <div class="search-wrap">
+      <input type="search" id="search" placeholder="Search tabs and windows…" autocomplete="off" spellcheck="false">
+      <button id="btn-search-clear" class="search-clear hidden" title="Clear search">✕</button>
+    </div>
+    <button class="btn btn-ghost hidden" id="btn-move-search" title="Move all matching tabs into a new window">⧉ Move results to new window</button>
+    <div id="stats" class="header-stats"></div>
+    <div class="header-right">
+      <button class="btn btn-ghost" id="btn-domain-view" title="Group tabs by domain">🌐 By domain</button>
+      <button class="btn btn-ghost" id="btn-merge"  title="Move all tabs into one window">⊞ Merge all windows</button>
+      <button class="btn btn-ghost" id="btn-dedup"  title="Close duplicate tabs across all windows">⊟ Remove dupes</button>
+      <button class="btn btn-ghost" id="btn-sort-all" title="Sort tabs by domain in every window">↕ Sort all</button>
+      <button class="btn btn-ghost" id="btn-undo" title="Undo last closed tab or window">↩ Undo</button>
+      <input type="file" id="file-import" accept=".json">
+      <button class="btn btn-ghost" id="btn-opts">⚙ Options ▾</button>
+      <button class="btn btn-primary" id="btn-sessions">Sessions ▸</button>
+    </div>
+  </header>
+
+  <main id="win-grid"></main>
+
+  <!--
+    Shared move dropdown — rendered here so it's never clipped
+    by a scrollable tab list inside a window card.
+  -->
+  <div id="io-dd"   class="float-dd hidden"></div>
+  <div id="opts-dd" class="float-dd hidden"></div>
+  <div id="tab-ctx" class="float-dd hidden"></div>
+  <div id="move-dd" class="float-dd hidden"></div>
+
+  <!-- Bulk-action move dropdown -->
+  <div id="bulk-dd" class="float-dd hidden"></div>
+
+  <!-- Window selection bar (floats at bottom, above tab sel-bar) -->
+  <div id="win-sel-bar" class="hidden">
+    <span id="win-sel-count"></span>
+    <button class="btn btn-ghost" id="btn-merge-sel-wins">⊞ Merge selected</button>
+    <button class="btn btn-ghost" id="btn-clear-win-sel">Clear</button>
+  </div>
+
+  <!-- Selection bar (floats at bottom) -->
+  <div id="sel-bar" class="hidden">
+    <span id="sel-count"></span>
+    <button class="btn btn-ghost" id="btn-move-sel">Move to…</button>
+    <button class="btn btn-danger" id="btn-close-sel">✕ Close selected</button>
+    <button class="btn btn-ghost" id="btn-clear-sel">Clear</button>
+  </div>
+
+  <!-- Sessions sidebar -->
+  <aside id="ses-panel">
+    <div class="ses-header">
+      <span>Saved Sessions</span>
+      <button class="btn-icon" id="btn-close-ses">✕</button>
+    </div>
+    <div class="ses-save">
+      <input type="text" id="ses-name" placeholder="Session name…" maxlength="80">
+      <button class="btn btn-primary" id="btn-save-ses">Save</button>
+    </div>
+    <div id="ses-list"></div>
+  </aside>
+
+  <!-- About modal -->
+  <div id="about-backdrop" class="modal-backdrop hidden"></div>
+  <div id="about-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <button class="modal-close btn-icon" id="btn-close-about">✕</button>
+    <img src="icons/icon48.png" alt="" class="about-icon">
+    <h2 class="about-title">Tab Tidier</h2>
+    <p class="about-version">Version 1.0</p>
+    <p class="about-desc">A full-featured Firefox tab manager with window grouping, domain view, sessions, search, drag &amp; drop, and more.</p>
+    <div class="about-links">
+      <a href="https://github.com" target="_blank" rel="noopener" id="about-github">GitHub</a>
+    </div>
+  </div>
+
+  <script src="manager.js"></script>
+</body>
+</html>

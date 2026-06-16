@@ -1,0 +1,8 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Firefox extension build artifacts
+*.xpi
+*.zip
+web-ext-artifacts/
