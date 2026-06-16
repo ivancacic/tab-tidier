@@ -237,7 +237,7 @@ function renderGrid() {
     hdr.className = 'win-header';
     hdr.innerHTML = `
       <input type="checkbox" class="win-cb" data-wid="${win.id}" ${S.selectedWins.has(win.id) ? 'checked' : ''} title="Select window">
-      <span class="win-title${win.focused ? ' current' : ''}" title="Double-click to rename">${win.focused ? '● ' : ''}${winLabel(win.id)}</span>
+      <span class="win-title${win.focused ? ' current' : ''}" title="Double-click to rename">${win.focused ? '● ' : ''}${esc(winLabel(win.id))}</span>
       <span class="win-count">${q ? `${tabs.length} / ` : ''}${win.tabs.length}</span>
       <div class="win-actions">
         <button class="btn-icon" data-a="sort"      data-wid="${win.id}" title="Sort by domain">↕</button>
