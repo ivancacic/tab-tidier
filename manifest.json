@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Tab Tidier",
-  "version": "1.0",
+  "version": "1.1",
   "description": "A full-featured Firefox tab manager with window grouping, domain view, sessions, search, drag and drop, mute, suspend and more.",
   "browser_specific_settings": {
     "gecko": {

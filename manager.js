@@ -18,6 +18,7 @@ const S = {
   openDD:           null,       // currently visible float-dd element
   dragTabId:        null,
   dragFromWin:      null,
+  dragWinId:        null,
   suppressRefresh:  false,       // true while doing in-place DOM updates to block auto-refresh
   showSelf:         false,       // show the Tab Tidier tab in results
   undoStack:        [],          // stack of { type, sessionId|urls } undo entries
@@ -53,6 +54,18 @@ const winLabel = wid => {
 };
 
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+// Subtle per-window accent colors used in domain view
+const WIN_COLORS = [
+  { border: '#7c78a9', bg: 'rgba(124,120,169,0.07)' }, // purple
+  { border: '#5b8dd9', bg: 'rgba(91,141,217,0.07)'  }, // blue
+  { border: '#5ba87a', bg: 'rgba(91,168,122,0.07)'  }, // green
+  { border: '#d9845b', bg: 'rgba(217,132,91,0.07)'  }, // orange
+  { border: '#d95b9a', bg: 'rgba(217,91,154,0.07)'  }, // pink
+  { border: '#5bd9d4', bg: 'rgba(91,217,212,0.07)'  }, // teal
+  { border: '#c5a040', bg: 'rgba(197,160,64,0.07)'  }, // amber
+  { border: '#9b5bd9', bg: 'rgba(155,91,217,0.07)'  }, // violet
+];
 
 // ─────────────────────────────────────────────────────────
 // Data
@@ -235,6 +248,7 @@ function renderGrid() {
 
     const hdr = document.createElement('div');
     hdr.className = 'win-header';
+    hdr.draggable = true;
     hdr.innerHTML = `
       <input type="checkbox" class="win-cb" data-wid="${win.id}" ${S.selectedWins.has(win.id) ? 'checked' : ''} title="Select window">
       <span class="win-title${win.focused ? ' current' : ''}" title="Double-click to rename">${win.focused ? '● ' : ''}${esc(winLabel(win.id))}</span>
@@ -244,6 +258,17 @@ function renderGrid() {
         <button class="btn-icon" data-a="suspend"   data-wid="${win.id}" title="Suspend idle tabs">💤</button>
         <button class="btn-icon" data-a="close-win" data-wid="${win.id}" title="Close window" style="color:var(--danger)">✕</button>
       </div>`;
+    hdr.addEventListener('dragstart', e => {
+      S.dragWinId   = win.id;
+      S.dragTabId   = null;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', 'win:' + win.id);
+      card.classList.add('win-dragging');
+    });
+    hdr.addEventListener('dragend', () => {
+      card.classList.remove('win-dragging');
+      S.dragWinId = null;
+    });
     card.appendChild(hdr);
 
     const ul = document.createElement('ul');
@@ -255,11 +280,12 @@ function renderGrid() {
     ftr.className = 'win-footer';
     ftr.innerHTML = `
       <span>${win.tabs.length} tab${win.tabs.length !== 1 ? 's' : ''}</span>
-      <button class="btn-icon btn-sm" data-a="sel-win"  data-wid="${win.id}">Select all</button>
+      <button class="btn-icon btn-sm" data-a="sel-win"  data-wid="${win.id}">${tabs.every(t => S.selected.has(t.id)) ? 'Deselect all' : 'Select all'}</button>
       <button class="btn-icon btn-sm" data-a="save-win" data-wid="${win.id}" title="Save window as session">💾</button>`;
     card.appendChild(ftr);
 
     card.addEventListener('dragover', e => {
+      if (S.dragWinId === win.id) return; // can't drop onto self
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       card.classList.add('drag-over');
@@ -270,11 +296,18 @@ function renderGrid() {
     card.addEventListener('drop', async e => {
       e.preventDefault();
       card.classList.remove('drag-over');
-      if (S.dragTabId && S.dragFromWin !== win.id) {
+      if (S.dragWinId && S.dragWinId !== win.id) {
+        // Merge entire window into this one
+        const srcWin = S.windows.find(w => w.id === S.dragWinId);
+        if (srcWin) {
+          await browser.tabs.move(srcWin.tabs.map(t => t.id), { windowId: win.id, index: -1 });
+          await refresh();
+        }
+      } else if (S.dragTabId && S.dragFromWin !== win.id) {
         await browser.tabs.move(S.dragTabId, { windowId: win.id, index: -1 });
         await refresh();
       }
-      S.dragTabId = S.dragFromWin = null;
+      S.dragTabId = S.dragFromWin = S.dragWinId = null;
     });
 
     // Distribute into shortest column; cap estimate at CSS max-height
@@ -292,6 +325,10 @@ function renderDomainGrid() {
   grid.innerHTML = '';
   grid.classList.add('domain-mode');
   const q = S.query;
+
+  // Assign a stable color to each window by position
+  const winColorMap = {};
+  S.windows.forEach((w, i) => { winColorMap[w.id] = WIN_COLORS[i % WIN_COLORS.length]; });
 
   const allTabs = S.windows.flatMap(w => w.tabs.map(t => ({ ...t, wid: w.id })));
   const filtered = allTabs.filter(t => match(t, q));
@@ -345,19 +382,47 @@ function renderDomainGrid() {
     ul.className = 'tab-list';
     for (const tab of tabs) {
       const li = buildTab(tab, tab.wid);
+      const color = winColorMap[tab.wid];
+      if (color) {
+        li.style.borderLeft = `3px solid ${color.border}`;
+        li.style.backgroundColor = color.bg;
+      }
       const badge = document.createElement('span');
       badge.className = 'win-badge';
       badge.textContent = winLabel(tab.wid);
+      badge.style.color = color?.border ?? '';
       li.querySelector('.tab-icons')?.before(badge);
       ul.appendChild(li);
     }
     card.appendChild(ul);
 
+    const ftr = document.createElement('div');
+    ftr.className = 'win-footer';
+    const countSpan = document.createElement('span');
+    countSpan.textContent = `${tabs.length} tab${tabs.length !== 1 ? 's' : ''}`;
+    ftr.appendChild(countSpan);
+    const allSelected = tabs.every(t => S.selected.has(t.id));
+    const selBtn = document.createElement('button');
+    selBtn.className = 'btn-icon btn-sm';
+    selBtn.dataset.a = 'sel-dom';
+    selBtn.dataset.dom = dom;
+    selBtn.textContent = allSelected ? 'Deselect all' : 'Select all';
+    ftr.appendChild(selBtn);
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn-icon btn-sm';
+    saveBtn.dataset.a = 'save-dom';
+    saveBtn.dataset.dom = dom;
+    saveBtn.title = 'Save domain as session';
+    saveBtn.textContent = '💾';
+    ftr.appendChild(saveBtn);
+    card.appendChild(ftr);
+
     // Place card in the shortest column
+    const FOOTER_H = 33;
     const minH = Math.min(...colHeights);
     const idx  = colHeights.indexOf(minH);
     colEls[idx].appendChild(card);
-    colHeights[idx] += HEADER_H + tabs.length * TAB_H + GAP;
+    colHeights[idx] += HEADER_H + tabs.length * TAB_H + FOOTER_H + GAP;
   }
   insertResizers(grid);
 }
@@ -496,16 +561,17 @@ function closeDD() {
 }
 
 function positionDD(dd, anchor) {
-  const r = anchor.getBoundingClientRect();
+  // anchor can be an Element or a pre-captured DOMRect
+  const r = (anchor instanceof Element) ? anchor.getBoundingClientRect() : anchor;
   // Prefer below, flip above if not enough space
   const spaceBelow = window.innerHeight - r.bottom;
   const ddH = 200; // rough estimate
   if (spaceBelow > ddH || spaceBelow > r.top) {
-    dd.style.top  = (r.bottom + window.scrollY + 3) + 'px';
+    dd.style.top    = (r.bottom + window.scrollY + 3) + 'px';
     dd.style.bottom = 'auto';
   } else {
     dd.style.bottom = (window.innerHeight - r.top + 3) + 'px';
-    dd.style.top  = 'auto';
+    dd.style.top    = 'auto';
   }
   // Align right edge to anchor right, clamp to viewport
   let left = r.right - 170;
@@ -515,6 +581,7 @@ function positionDD(dd, anchor) {
 
 function showMoveDD(anchor, tabId, fromWin) {
   const dd = document.getElementById('move-dd');
+  const rect = (anchor instanceof Element) ? anchor.getBoundingClientRect() : anchor;
   closeDD();
   dd.innerHTML = '';
   const others = S.windows.filter(w => w.id !== fromWin);
@@ -532,7 +599,7 @@ function showMoveDD(anchor, tabId, fromWin) {
   nw.addEventListener('click', () => doMoveTabNewWin(tabId));
   dd.appendChild(nw);
 
-  positionDD(dd, anchor);
+  positionDD(dd, rect);
   dd.classList.remove('hidden');
   S.openDD = dd;
 }
@@ -581,14 +648,32 @@ function pushUndo(entry) {
 }
 
 async function doCloseTab(tid) {
-  await browser.tabs.remove(tid);
+  // Remove the tab row from the DOM immediately so the scroll position is
+  // preserved and rapid clicks on adjacent close buttons always land correctly.
+  const li = document.querySelector(`.tab-item[data-tid="${tid}"]`);
+  if (li) {
+    const card   = li.closest('.win-card');
+    li.remove();
+    // Keep footer count in sync
+    const ul        = card?.querySelector('.tab-list');
+    const remaining = ul?.querySelectorAll('.tab-item').length ?? 0;
+    const ftrSpan   = card?.querySelector('.win-footer span');
+    const cntSpan   = card?.querySelector('.win-count');
+    if (ftrSpan) ftrSpan.textContent = `${remaining} tab${remaining !== 1 ? 's' : ''}`;
+    if (cntSpan) cntSpan.textContent = remaining;
+  }
+
   S.selected.delete(tid);
+  S.suppressRefresh = true;
+  await browser.tabs.remove(tid);
   const recent = await browser.sessions.getRecentlyClosed({ maxResults: 1 });
   if (recent.length) {
     const sid = recent[0].tab?.sessionId ?? recent[0].window?.sessionId;
     if (sid) pushUndo({ type: 'tab', sessionId: sid });
   }
-  await refresh();
+  await loadWindows();
+  renderStats();
+  setTimeout(() => { S.suppressRefresh = false; }, 500);
 }
 
 async function doTogglePin(tid, pinned) {
@@ -604,7 +689,7 @@ function showTabCtx(x, y, tab, wid) {
   const items = [
     { label: tab.pinned ? '📌 Unpin tab' : '📌 Pin tab', action: () => doTogglePin(tab.id, tab.pinned) },
     { sep: true },
-    { label: '⇥ Move to window…', action: () => showMoveDD(dd, tab.id, wid) },
+    { label: '⇥ Move to window…', action: (r) => showMoveDD(r, tab.id, wid) },
     { sep: true },
     { label: '✕ Close tab', action: () => doCloseTab(tab.id), danger: true },
   ];
@@ -617,7 +702,7 @@ function showTabCtx(x, y, tab, wid) {
       d.className = 'dd-item';
       if (item.danger) d.style.color = 'var(--danger)';
       d.textContent = item.label;
-      d.addEventListener('click', () => { closeDD(); item.action(); });
+      d.addEventListener('click', () => { const r = d.getBoundingClientRect(); closeDD(); item.action(r); });
       dd.appendChild(d);
     }
   }
@@ -715,9 +800,36 @@ async function doSuspend(wid) {
 function doSelWin(wid) {
   const win = S.windows.find(w => w.id === wid);
   if (!win) return;
-  win.tabs.forEach(t => S.selected.add(t.id));
-  renderGrid();
+  const allSelected = win.tabs.every(t => S.selected.has(t.id));
+  S.selected.clear(); // always scope to this card only
+  if (!allSelected) {
+    win.tabs.forEach(t => S.selected.add(t.id));
+  }
+  S.viewMode === 'domains' ? renderDomainGrid() : renderGrid();
   syncSelBar();
+}
+
+function doSelDom(dom) {
+  const tabs = S.windows.flatMap(w => w.tabs).filter(t => (domain(t.url) || '(no domain)') === dom);
+  const allSelected = tabs.every(t => S.selected.has(t.id));
+  S.selected.clear();
+  if (!allSelected) tabs.forEach(t => S.selected.add(t.id));
+  renderDomainGrid();
+  syncSelBar();
+}
+
+async function doSaveDom(dom) {
+  const tabs = S.windows.flatMap(w => w.tabs).filter(t => (domain(t.url) || '(no domain)') === dom);
+  if (!tabs.length) return;
+  const ses = {
+    id: Date.now().toString(),
+    name: `${dom} · ${dateFmt(Date.now())}`,
+    savedAt: Date.now(),
+    windows: [{ tabs: tabs.map(t => ({ url: t.url, title: t.title })) }],
+  };
+  S.sessions.unshift(ses);
+  await saveSessions();
+  renderSessions();
 }
 
 async function doSaveWin(wid) {
@@ -841,6 +953,7 @@ async function doMergeSelectedWins() {
 
 async function doMergeAll() {
   if (S.windows.length <= 1) { info('Only one window open — nothing to merge.'); return; }
+  if (!warn(`Merge all ${S.windows.length} windows into one?`)) return;
 
   // Target: the focused window, or the first one
   const target = S.windows.find(w => w.focused) || S.windows[0];
@@ -1084,6 +1197,7 @@ document.addEventListener('click', e => {
   const tid = el.dataset.tid ? parseInt(el.dataset.tid) : null;
   const wid = el.dataset.wid ? parseInt(el.dataset.wid) : null;
   const sid = el.dataset.sid ?? null;
+  const dom = el.dataset.dom ?? null;
 
   switch (a) {
     // Tab
@@ -1101,6 +1215,8 @@ document.addEventListener('click', e => {
     case 'sort':       doSort(wid); break;
     case 'suspend':    doSuspend(wid); break;
     case 'sel-win':    doSelWin(wid); break;
+    case 'sel-dom':    doSelDom(dom); break;
+    case 'save-dom':   doSaveDom(dom); break;
     case 'save-win':   doSaveWin(wid); break;
 
     // Selection bar
