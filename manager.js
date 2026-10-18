@@ -647,6 +647,10 @@ function pushUndo(entry) {
   syncUndoBtn();
 }
 
+// Tracks the pending timer that clears suppressRefresh after the last close.
+// Re-set on every close so rapid-fire closes stay suppressed the whole time.
+let _suppressTimer = null;
+
 async function doCloseTab(tid) {
   // Remove the tab row from the DOM immediately so the scroll position is
   // preserved and rapid clicks on adjacent close buttons always land correctly.
@@ -661,10 +665,15 @@ async function doCloseTab(tid) {
     const cntSpan   = card?.querySelector('.win-count');
     if (ftrSpan) ftrSpan.textContent = `${remaining} tab${remaining !== 1 ? 's' : ''}`;
     if (cntSpan) cntSpan.textContent = remaining;
+    // If the card is now empty, remove it entirely so no stale card lingers
+    if (remaining === 0 && card) card.remove();
   }
 
   S.selected.delete(tid);
+  // Extend the suppress window on every close so the masonry never reshuffles
+  // while the user is rapidly closing tabs (timer resets each time).
   S.suppressRefresh = true;
+  clearTimeout(_suppressTimer);
   await browser.tabs.remove(tid);
   const recent = await browser.sessions.getRecentlyClosed({ maxResults: 1 });
   if (recent.length) {
@@ -673,7 +682,8 @@ async function doCloseTab(tid) {
   }
   await loadWindows();
   renderStats();
-  setTimeout(() => { S.suppressRefresh = false; }, 500);
+  // Only lift the suppress flag 800 ms after the LAST close in a burst
+  _suppressTimer = setTimeout(() => { S.suppressRefresh = false; }, 800);
 }
 
 async function doTogglePin(tid, pinned) {
